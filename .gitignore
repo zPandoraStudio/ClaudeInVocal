@@ -1,0 +1,13 @@
+# Audios générés et historique de ce qui a été dit (personnel)
+audio/
+
+# Essais de voix et extraits audio (lourds, et voix de tiers)
+voix_reference/
+
+# Environnement Python et caches
+.venv/
+__pycache__/
+*.pyc
+
+# Ancien profil Edge (versions précédentes)
+.profil_edge/
