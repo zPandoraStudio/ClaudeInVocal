@@ -1,6 +1,7 @@
 # Claude vocal
 
 Claude Code vous lit un court résumé oral de ses réponses, en français. Pendant qu'il parle, une petite bulle (un orbe lumineux entouré d'arcs et de points) réagit à la voix.
+Vous pouvez aussi glisser n'importe quel texte sur l'orbe pour qu'il soit lu à voix haute.
 La synthèse vocale tourne en local avec [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), sur le CPU. Aucun texte n'est envoyé sur Internet.
 
 Fonctionne sous **Windows** (10 ou 11), avec Python 3.10 ou plus récent.
@@ -8,7 +9,7 @@ Fonctionne sous **Windows** (10 ou 11), avec Python 3.10 ou plus récent.
 ## Fichiers
 
 - `vocal_mcp.py` : le serveur MCP « vocal », qui fournit l'outil `parler(texte, sujet)`. Chaque conversation Claude Code en lance un exemplaire. Il n'utilise que la bibliothèque standard.
-- `bulle.py` : la bulle, en un seul exemplaire partagé par toutes les conversations. Elle tient la file d'attente, appelle Kokoro, joue l'audio et affiche la fenêtre.
+- `bulle.py` : la bulle, en un seul exemplaire partagé par toutes les conversations. Elle tient la file d'attente, appelle Kokoro, joue l'audio, affiche la fenêtre et reçoit les textes glissés-déposés sur l'orbe.
 - `rendu_anneau.py` : le dessin de l'orbe, avec une vraie transparence pixel par pixel.
 - `audio/` : créé à l'usage. Il contient les audios générés, `historique.json` (ce qui a été dit et écouté) et `bulle.log`.
 
@@ -16,7 +17,7 @@ Fonctionne sous **Windows** (10 ou 11), avec Python 3.10 ou plus récent.
 
 Le dépôt ne contient que du code, quelques dizaines de Ko. Le modèle et la voix ne sont pas dedans.
 
-- `pip install` installe Kokoro et ses dépendances, dont PyTorch (quelques centaines de Mo).
+- `pip install` installe Kokoro et ses dépendances, dont PyTorch (quelques centaines de Mo), ainsi que `tkinterdnd2` (quelques Mo) pour le glisser-déposer.
 - Au premier message, Kokoro télécharge depuis Hugging Face son modèle (environ 330 Mo) et la voix française `ff_siwis` (environ 0,5 Mo), une seule fois.
 - Ensuite, la bulle détecte que tout est en cache et passe hors ligne : plus rien ne sort de la machine.
 
@@ -78,6 +79,7 @@ Le dépôt ne contient que du code, quelques dizaines de Ko. Le modèle et la vo
 - **File d'attente :** si plusieurs conversations parlent en même temps, leurs messages passent l'un après l'autre, jamais l'un par-dessus l'autre.
 - **Annonce :** quand la voix passe d'une conversation à une autre, elle l'annonce d'abord (« Ici, la conversation sur… »), avec le `sujet` donné par Claude. À défaut, elle utilise le nom du dossier de travail. Le sujet s'affiche aussi dans la barre pendant la lecture.
 - **Barre du haut :** elle sert à déplacer la bulle. Elle a trois boutons : ↻ réécoute le dernier message, ■ coupe la voix en cours (la suite de la file continue), ✕ masque la bulle, qui réapparaît au prochain message.
+- **Glisser-déposer :** glissez du texte sélectionné (depuis un navigateur, Word, un éditeur…) ou un fichier `.txt` / `.md` sur l'orbe : la barre affiche « Lâchez pour lire », puis le texte est lu tel quel, sans annonce, à la suite de la file. Un long texte met quelques secondes à être préparé.
 - **Audios gardés :** un audio n'est supprimé que s'il a été écouté jusqu'au bout, et seulement quand un nouvel audio est généré. Un audio coupé est gardé.
 
 ## Réglages
@@ -89,6 +91,20 @@ Ils se font par variables d'environnement, dans la section `env` du serveur MCP 
 - `VOCAL_PORT` : le port local (par défaut `47321`).
 
 Après un changement, arrêtez la bulle (voir plus bas) : elle redémarre avec les nouvelles valeurs au message suivant.
+
+## Mettre à jour
+
+Depuis le dossier du dépôt, récupérer la dernière version et ses nouvelles dépendances :
+
+```powershell
+git pull
+```
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Puis arrêter la bulle (voir plus bas) : elle redémarre avec le nouveau code au message suivant.
 
 ## Tester à la main
 

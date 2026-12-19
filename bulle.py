@@ -6,6 +6,7 @@
   puis tout tourne hors ligne.
 - Affiche une petite bulle toujours au premier plan : une barre, et dessous un orbe lumineux avec des arcs et des
   points (vraie transparence par pixel) qui réagit à la voix.
+- Un texte (ou un fichier .txt / .md) glissé-déposé sur l'orbe est lu à voix haute tel quel, à la suite de la file.
 - Garde les audios dans ./audio pour pouvoir les réécouter ; un ancien audio n'est supprimé que s'il a été écouté
   en entier, et seulement quand un nouvel audio arrive. Tout est noté dans ./audio/historique.json.
 
@@ -118,6 +119,8 @@ def nom_conversation(m):
 
 def annonce(m):
     """Phrase dite avant le message quand la voix passe d'une conversation à une autre (None sinon)."""
+    if m.get("origine") == DEPOT:   # texte déposé sur l'orbe : on le lit tel quel, sans présentation
+        return None
     i = messages.index(m)
     avant = next((x for x in reversed(messages[:i]) if x["etat"] not in ("abandonne", "erreur")), None)
     if avant is not None and cle_conversation(avant) == cle_conversation(m):
@@ -161,6 +164,23 @@ def generateur():
             journal(f"Erreur de synthèse : {e}")
 
 
+DEPOT = "depot"   # origine des textes glissés-déposés sur l'orbe
+
+
+def ajouter(texte, sujet="", origine="", conversation=""):
+    """Met un texte dans la file d'attente ; renvoie (id, position dans la file)."""
+    with verrou:
+        mid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
+        messages.append({"id": mid, "texte": texte, "sujet": sujet, "origine": origine,
+                         "conversation": conversation, "etat": "en_attente", "fichier": None,
+                         "cree": datetime.now().isoformat(timespec="seconds")})
+        position = sum(m["etat"] in ("en_attente", "generation", "pret", "en_lecture") for m in messages)
+        sauver()
+    nouveau_texte.set()
+    demandes["montrer"] = True
+    return mid, position
+
+
 # ---------- HTTP (utilisé par vocal_mcp.py) ----------
 
 class Handler(BaseHTTPRequestHandler):
@@ -189,16 +209,8 @@ class Handler(BaseHTTPRequestHandler):
             texte = (d.get("texte") or "").strip()
             if not texte:
                 return self.envoyer(400, {"erreur": "texte vide"})
-            with verrou:
-                mid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
-                messages.append({"id": mid, "texte": texte, "sujet": (d.get("sujet") or "").strip(),
-                                 "origine": d.get("origine", ""), "conversation": d.get("conversation", ""),
-                                 "etat": "en_attente", "fichier": None,
-                                 "cree": datetime.now().isoformat(timespec="seconds")})
-                position = sum(m["etat"] in ("en_attente", "generation", "pret", "en_lecture") for m in messages)
-                sauver()
-            nouveau_texte.set()
-            demandes["montrer"] = True
+            mid, position = ajouter(texte, (d.get("sujet") or "").strip(), d.get("origine", ""),
+                                    d.get("conversation", ""))
             return self.envoyer(200, {"ok": True, "id": mid, "position": position})
         if self.path == "/stop":  # coupe la voix en cours (la suite de la file continue ensuite)
             demandes["stop"] = True
@@ -297,6 +309,7 @@ class Bulle:
         y = r.winfo_screenheight() - self.L - self.hb - int(60 * s)
         self.placer(x, y)
         self.alpha = FenetreAlpha(self.fen_orbe, self.L, self.L)
+        self.activer_depot()
 
         self.actuel = None     # (message, début, durée, enveloppe)
         self.niveau = 0.0
@@ -393,6 +406,50 @@ class Bulle:
         self.couper()
         self.root.withdraw()
         self.fen_orbe.withdraw()
+
+    # --- glisser-déposer de texte sur l'orbe ---
+    def activer_depot(self):
+        try:
+            from tkinterdnd2 import DND_FILES, DND_TEXT, TkinterDnD
+            TkinterDnD._require(self.root)
+            self.fen_orbe.drop_target_register(DND_TEXT, DND_FILES)
+        except Exception as e:  # noqa: BLE001  (bibliothèque absente : la bulle marche sans le dépôt)
+            journal(f"Glisser-déposer indisponible : {e}")
+            return
+        self.fen_orbe.dnd_bind("<<DropEnter>>", self.survol)
+        self.fen_orbe.dnd_bind("<<DropPosition>>", lambda e: e.action)
+        self.fen_orbe.dnd_bind("<<DropLeave>>", self.fin_survol)
+        self.fen_orbe.dnd_bind("<<Drop>>", self.depot)
+
+    def survol(self, e):
+        self.etat_avant = self.etat.cget("text")
+        self.etat.configure(text="Lâchez pour lire", fg=ACCENT)
+        return e.action
+
+    def fin_survol(self, e=None):
+        self.etat.configure(text=getattr(self, "etat_avant", "Au repos"), fg=TEXTE)
+        return getattr(e, "action", None)
+
+    def depot(self, e):
+        self.fin_survol()
+        texte = e.data or ""
+        if any(k in (e.type or "").lower() for k in ("file", "hdrop")):   # fichiers : les .txt / .md, dans l'ordre
+            morceaux = []
+            for f in self.root.tk.splitlist(texte):
+                f = Path(f)
+                if f.suffix.lower() in (".txt", ".md"):
+                    try:
+                        morceaux.append(f.read_text(encoding="utf-8", errors="replace"))
+                    except OSError as err:
+                        journal(f"Fichier déposé illisible : {err}")
+            texte = "\n\n".join(morceaux)
+        texte = texte.strip()
+        if not texte:
+            journal("Dépôt ignoré : pas de texte lisible.")
+            return e.action
+        mid, position = ajouter(texte, "le texte déposé", DEPOT, DEPOT)
+        journal(f"Texte déposé : {mid} ({len(texte)} caractères, position {position})")
+        return e.action
 
     # --- déplacement ---
     def prendre(self, e):
