@@ -2,9 +2,23 @@
 
 Claude Code vous lit un court résumé oral de ses réponses, en français. Pendant qu'il parle, une petite bulle (un orbe lumineux entouré d'arcs et de points) réagit à la voix.
 Vous pouvez aussi glisser n'importe quel texte sur l'orbe pour qu'il soit lu à voix haute.
+
 La synthèse vocale tourne en local avec [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), sur le CPU. Aucun texte n'est envoyé sur Internet.
 
 Fonctionne sous **Windows** (10 ou 11), avec Python 3.10 ou plus récent.
+
+<p align="center">
+  <img src="Video/AuRepos.gif" alt="La bulle au repos : l'orbe lumineux tourne doucement" width="300">
+</p>
+
+<p align="center"><em>La bulle au repos.</em></p>
+
+<p align="center">
+  <img src="Video/TextToSpeechLive.gif" alt="Un paragraphe sélectionné sur une page web est glissé sur l'orbe, qui s'anime en le lisant" width="860">
+</p>
+
+<p align="center"><em>Un texte glissé depuis une page web sur l'orbe, puis lu à voix haute.
+<a href="Video/TextToSpeechLive.mp4">Voir la vidéo avec le son</a>.</em></p>
 
 ## Fichiers
 
